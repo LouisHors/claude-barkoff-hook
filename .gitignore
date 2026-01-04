@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# Claude Code
+.claude/settings.local.json
+.claude/projects/
+.claude/*.jsonl
+
+# Logs
+*.log
+.claude/command-notifier-hook.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# macOS
+.DS_Store
+
+# Temporary files
+*.tmp
+test_*.py
