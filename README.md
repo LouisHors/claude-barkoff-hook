@@ -1,3 +1,11 @@
+`我是傻x，之前让 claude code 修改完就推仓库，结果没有脱敏，token 暴露了，还好有好心兄弟通知了我`
+
+# 为什么有这个东西
+这是个很简单的脚本，就是基于官方示例写的，不想在 agent 工作的时候傻等，所以就 hook 一下，这样可以分心去做别的事情
+人在回路还是很有必要的，不要撒手不管
+其他都是让 agent 参考 claude 官方 hook 示例仓库以及 bark 文档写的，我只提了个想法
+have fun
+
 # Claude Code Hook - 命令通知推送
 
 Claude Code Hook 示例 —— 在每次执行命令时，发送 macOS 本地通知和 Bark 推送到 iOS。
@@ -35,7 +43,7 @@ Claude Code Hook 示例 —— 在每次执行命令时，发送 macOS 本地通
    - 捕获 `AskUserQuestion` 事件（Claude 向用户提问时）
 2. **PermissionRequest Hook**：在需要权限确认时触发
 3. **macOS 通知**：使用 `osascript` 调用 AppleScript 发送系统通知
-4. **Bark 推送**：通过 Bark API 推送通知到 iOS 设备
+4. **Bark 推送**：通过 Bark API 使用 POST + JSON 方式推送通知到 iOS 设备
 5. **日志记录**：所有事件都记录到 `~/.claude/command-notifier-hook.log`
 6. **静默失败**：所有错误都被捕获，不会干扰 Claude Code 正常运行
 
@@ -61,17 +69,28 @@ tail -f ~/.claude/command-notifier-hook.log
 
 ## Bark 配置
 
-Bark 推送 URL 已硬编码在脚本中：
-```
-https://api.day.app/mKWx4BvKjB3f4bahYs7JBP
+本项目使用环境变量来存储 Bark Token，确保敏感信息不会泄露到代码仓库。
+
+### 配置步骤
+
+1. 复制环境变量模板：
+```bash
+cp .env.example .claude/.env
 ```
 
-如需修改，编辑 [command_notifier.py](.claude/hooks/command_notifier.py) 第 17 行的 `BARK_URL` 常量。
+2. 编辑 `.claude/.env` 文件，填入你的 Bark Token：
+```bash
+# 从 Bark App 或 https://bark.day.app 获取你的 token
+BARK_PUSH_TOKEN=YOUR_BARK_TOKEN_HERE
+```
 
-**URL 编码说明**：
-- 使用查询参数 `?body=xxx` 传递消息内容
-- 保留原始字符（包括 `/`），无需替换
-- 通过 `urllib.parse.quote()` 进行 URL 编码
+3. 确保 Hook 脚本能够读取环境变量（脚本会自动加载 `.claude/.env`）
+
+**API 说明**：
+- 使用 POST + JSON 格式发送推送
+- 自动处理特殊字符和中文编码
+- 推送分组默认为 `claude-code`，便于在 iOS 中筛选
+- 默认提示音为 `bell`
 
 ## 测试
 

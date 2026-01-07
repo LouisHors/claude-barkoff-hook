@@ -12,6 +12,11 @@ build/
 .claude/settings.local.json
 .claude/projects/
 .claude/*.jsonl
+.claude/.env
+
+# Environment variables (containing sensitive data)
+.env
+.env.local
 
 # Logs
 *.log

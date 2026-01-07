@@ -9,12 +9,47 @@ import sys
 import subprocess
 import urllib.request
 import urllib.parse
+import os
 from datetime import datetime
 from pathlib import Path
 
 
-# Bark 推送配置
-BARK_URL = "https://api.day.app/mKWx4BvKjB3f4bahYs7JBP/"
+def load_env_file(env_file: Path) -> dict:
+    """加载 .env 文件到环境变量"""
+    if not env_file.exists():
+        return {}
+
+    env_vars = {}
+    with open(env_file, 'r') as f:
+        for line in f:
+            line = line.strip()
+            # 跳过注释和空行
+            if not line or line.startswith('#'):
+                continue
+            # 解析 KEY=VALUE 格式
+            if '=' in line:
+                key, value = line.split('=', 1)
+                env_vars[key.strip()] = value.strip()
+                # 如果环境变量尚未设置，则设置它
+                if key.strip() not in os.environ:
+                    os.environ[key.strip()] = value.strip()
+
+    return env_vars
+
+
+# 加载项目根目录的 .env 文件
+project_root = Path(__file__).parent.parent
+load_env_file(project_root / '.env')
+
+# 加载 .claude 目录的 .env 文件（优先级更高）
+claude_dir = Path(__file__).parent.parent
+load_env_file(claude_dir / '.env')
+
+# Bark 推送配置 - 从环境变量读取，默认使用示例值
+# 环境变量: BARK_PUSH_TOKEN
+# 格式: https://api.day.app/YOUR_TOKEN/
+BARK_TOKEN = os.getenv('BARK_PUSH_TOKEN', 'YOUR_BARK_TOKEN_HERE')
+BARK_URL = f"https://api.day.app/{BARK_TOKEN}/"
 
 
 def log_debug(message: str, data: dict = None) -> None:
@@ -48,21 +83,34 @@ def send_macos_notification(title: str, message: str) -> bool:
 
 
 def send_bark_notification(title: str, message: str) -> bool:
-    """发送 Bark 推送到 iOS 设备"""
+    """发送 Bark 推送到 iOS 设备（使用 POST + JSON 方式）"""
     try:
-        # URL 编码消息和标题
-        # 使用查询参数传递 body，避免路径中的 / 冲突（无需替换字符）
-        body_encoded = urllib.parse.quote(message)
-        title_encoded = urllib.parse.quote(title)
+        # 构造 JSON 请求体
+        payload = {
+            "title": title,
+            "body": message,
+            "sound": "bell",
+            "group": "claude-code"
+        }
 
-        # 构造 Bark API URL（使用查询参数而不是路径）
-        url = f"{BARK_URL}?body={body_encoded}&title={title_encoded}&sound=bell"
+        # 将字典编码为 JSON 字节
+        payload_json = json.dumps(payload, ensure_ascii=False).encode('utf-8')
 
-        # 发送 HTTP GET 请求（设置 5 秒超时）
-        req = urllib.request.Request(url)
-        # 添加 User-Agent 头，避免被服务器拒绝
+        # 构造 Bark API URL（去掉末尾的斜杠）
+        bark_api_url = BARK_URL.rstrip('/')
+
+        # 创建 POST 请求
+        req = urllib.request.Request(
+            bark_api_url,
+            data=payload_json,
+            method='POST'
+        )
+
+        # 设置请求头
+        req.add_header('Content-Type', 'application/json; charset=utf-8')
         req.add_header('User-Agent', 'Claude-Code-Hook/1.0')
 
+        # 发送 HTTP POST 请求（设置 5 秒超时）
         with urllib.request.urlopen(req, timeout=5) as response:
             response_body = response.read().decode('utf-8')
             if response.status == 200:
